@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aurora Reader</title>
+  <meta name="theme-color" content="#111827">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="description" content="PWA đọc nội dung offline — Markdown/HTML/TXT/PDF, lưu tiến độ, tìm kiếm, TTS, chế độ E‑ink.">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #111827;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #22d3ee;
+      --chip: #1f2937;
+      --border: #374151;
+      --shadow: 0 6px 18px rgba(0,0,0,.35);
+    }
+    [data-theme="light"]{
+      --bg:#f8fafc;--panel:#ffffff;--text:#0b1220;--muted:#475569;--accent:#0ea5e9;--chip:#eef2f7;--border:#e5e7eb;
+    }
+    [data-theme="eink"]{
+      --bg:#f4f4f0;--panel:#f6f6f2;--text:#0a0a0a;--muted:#444;--accent:#000;--chip:#ecece6;--border:#ddd;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    }
+    header{
+      position:sticky;top:0;z-index:50;background:var(--panel);border-bottom:1px solid var(--border);
+      display:flex;gap:.75rem;align-items:center;padding:.6rem .9rem;box-shadow:var(--shadow);
+    }
+    .brand{font-weight:700;letter-spacing:.4px}
+    .badge{background:var(--chip);border:1px solid var(--border);padding:.15rem .45rem;border-radius:999px;color:var(--muted);font-size:.75rem;margin-left:.4rem}
+    input[type="search"]{
+      flex:1;max-width:680px;background:var(--chip);border:1px solid var(--border);padding:.55rem .75rem;border-radius:.6rem;color:var(--text);outline:none;
+    }
+    .btn{background:var(--chip);border:1px solid var(--border);padding:.5rem .7rem;border-radius:.6rem;color:var(--text);cursor:pointer}
+    .btn:hover{border-color:var(--accent)}
+    .btn.danger{border-color:#ef4444;color:#ef4444}
+    .btn.danger:hover{background:#ef44441a}
+    .ghost{background:transparent}
+    main{max-width:1100px;margin:0 auto;padding:1rem}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.9rem}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:.8rem;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+    .card h3{margin:.6rem .8rem .2rem .8rem;font-size:1rem}
+    .card .meta{margin:0 .8rem .75rem .8rem;color:var(--muted);font-size:.83rem}
+    .card .progress{height:6px;background:var(--chip);margin:.2rem .8rem .9rem;border-radius:999px;overflow:hidden}
+    .progress span{display:block;height:100%;background:var(--accent);width:0%}
+    .empty{border:1px dashed var(--border);color:var(--muted);display:flex;align-items:center;justify-content:center;padding:2rem;border-radius:.8rem}
+    .toolbar{position:sticky;top:52px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;gap:.5rem;align-items:center;padding:.5rem .8rem;z-index:40}
+    .toolbar .spacer{flex:1}
+    #reader{display:none}
+    #viewer{min-height:70vh;padding:1.2rem 1rem;max-width:860px;margin:0 auto}
+    #viewer p{margin:.75rem 0}
+    #viewer img, #viewer video{max-width:100%}
+    #pdfFrame{width:100%;height:80vh;border:none;border-radius:.6rem}
+    .chip{display:inline-block;background:var(--chip);border:1px solid var(--border);padding:.15rem .45rem;border-radius:999px;font-size:.75rem;margin-right:.4rem;color:var(--muted)}
+    .controls{display:flex;gap:.5rem;flex-wrap:wrap}
+    .hidden{display:none !important}
+    .note{font-size:.85rem;color:var(--muted)}
+    @media (max-width:720px){
+      header{gap:.5rem}
+      .brand{display:none}
+      .toolbar{top:46px}
+      #viewer{padding:.9rem .6rem}
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <header>
+    <div class="brand">Aurora Reader <span class="badge">PWA · v1.1 (Delete)</span></div>
+    <input id="q" type="search" placeholder="Tìm trong thư viện… (tiêu đề + nội dung)">
+    <button class="btn" id="btnImport">Nhập tệp</button>
+    <input id="fileInput" type="file" accept=".md,.markdown,.txt,.html,.pdf" multiple class="hidden">
+    <button class="btn ghost" id="btnTheme">Chế độ</button>
+    <button class="btn ghost" id="btnSettings">Cài đặt</button>
+  </header>
+
+  <main id="library">
+    <div class="grid" id="grid"></div>
+    <div id="empty" class="empty hidden">Chưa có tài liệu nào. Bấm “Nhập tệp”.</div>
+  </main>
+
+  <section id="reader">
+    <div class="toolbar">
+      <button class="btn" id="btnBack">← Thư viện</button>
+      <div class="spacer"></div>
+      <div class="controls">
+        <button class="btn danger" id="deleteDoc">Xóa tài liệu</button>
+        <button class="btn" id="decFont">A−</button>
+        <button class="btn" id="incFont">A+</button>
+        <button class="btn" id="lh">Giãn dòng</button>
+        <button class="btn" id="ttsToggle">TTS</button>
+        <button class="btn" id="eink">E‑ink</button>
+      </div>
+    </div>
+    <div id="viewer"></div>
+    <iframe id="pdfFrame" class="hidden" title="PDF"></iframe>
+    <div class="note" id="progressNote"></div>
+  </section>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+  </script>
+</body>
+</html>
